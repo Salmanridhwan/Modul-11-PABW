@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Inventaris Barang — Modul 11 PABW</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #16213b;
+    --garis: #24304d;
+    --teks: #e7ecf5;
+    --redup: #94a3b8;
+    --aksen: #38bdf8;
+    --hijau: #22c55e;
+    --merah: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--teks);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--garis);
+    background: var(--panel);
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--redup); }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--redup); }
+  .titik { width: 8px; height: 8px; border-radius: 50%; background: var(--redup); }
+  .titik.hidup { background: var(--hijau); }
+  .titik.mati { background: var(--merah); }
+  main { padding: 24px 28px 60px; max-width: 1100px; margin: 0 auto; }
+  .ringkas { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .kartu { background: var(--panel); border: 1px solid var(--garis); border-radius: 12px; padding: 16px; }
+  .kartu span { display: block; font-size: 12px; color: var(--redup); }
+  .kartu strong { display: block; font-size: 26px; margin-top: 6px; }
+  .alat { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  input, select, button {
+    font: inherit;
+    font-size: 14px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--garis);
+    background: #101a2f;
+    color: var(--teks);
+  }
+  input:focus, select:focus { outline: 2px solid var(--aksen); outline-offset: 1px; }
+  button { background: var(--aksen); color: #06202e; border: none; font-weight: 600; cursor: pointer; }
+  button.halus { background: transparent; border: 1px solid var(--garis); color: var(--teks); font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 11px 14px; text-align: left; font-size: 13px; border-bottom: 1px solid var(--garis); }
+  th { background: #131e35; color: var(--redup); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+  tbody tr:hover { background: #1a2540; }
+  .kanan { text-align: right; }
+  .kosong { padding: 28px; text-align: center; color: var(--redup); }
+  #pesan { margin: 0 0 14px; font-size: 13px; min-height: 18px; }
+  #pesan.ok { color: var(--hijau); }
+  #pesan.galat { color: var(--merah); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Sistem Inventaris Barang</h1>
+    <p>Proyek induk praktikum PABW — Modul 11</p>
+  </div>
+  <div class="status"><span class="titik" id="titik"></span><span id="status-teks">memeriksa API…</span></div>
+</header>
+
+<main>
+  <div class="ringkas">
+    <div class="kartu"><span>Jumlah barang</span><strong id="stat-barang">–</strong></div>
+    <div class="kartu"><span>Jumlah kategori</span><strong id="stat-kategori">–</strong></div>
+    <div class="kartu"><span>Total stok</span><strong id="stat-stok">–</strong></div>
+  </div>
+
+  <p id="pesan"></p>
+
+  <div class="alat">
+    <input id="cari" placeholder="Cari nama barang…" style="flex:1; min-width:200px">
+    <select id="filter-kategori"><option value="">Semua kategori</option></select>
+    <button class="halus" id="muat-ulang">Muat ulang</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Kode</th><th>Nama barang</th><th>Kategori</th><th class="kanan">Stok</th><th>Satuan</th><th class="kanan">Harga</th><th></th></tr>
+    </thead>
+    <tbody id="isi"></tbody>
+  </table>
+
+  <h3 style="margin:28px 0 12px; font-size:15px;">Tambah barang</h3>
+  <form id="form" class="alat" style="align-items:flex-start">
+    <input name="kode_barang" placeholder="Kode (BRG-020)" required style="width:150px">
+    <input name="nama_barang" placeholder="Nama barang" required style="flex:1; min-width:180px">
+    <select name="id_kategori" required style="width:170px"></select>
+    <input name="stok" type="number" min="0" value="0" placeholder="Stok" style="width:90px">
+    <input name="satuan" placeholder="Satuan" value="pcs" style="width:100px">
+    <input name="harga" type="number" min="0" step="0.01" value="0" placeholder="Harga" style="width:130px">
+    <button type="submit">Simpan</button>
+  </form>
+</main>
+
+<script>
+const rupiah = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+const el = (id) => document.getElementById(id);
+
+function beriPesan(teks, jenis = '') {
+  const p = el('pesan');
+  p.textContent = teks;
+  p.className = jenis;
+}
+
+async function periksaKesehatan() {
+  try {
+    const r = await fetch('/api/health');
+    const d = await r.json();
+    const hidup = r.ok && d.basis_data;
+    el('titik').className = 'titik ' + (hidup ? 'hidup' : 'mati');
+    el('status-teks').textContent = hidup ? 'API dan basis data terhubung' : 'Basis data tidak terhubung';
+  } catch {
+    el('titik').className = 'titik mati';
+    el('status-teks').textContent = 'API tidak dapat dihubungi';
+  }
+}
+
+async function muatKategori() {
+  const r = await fetch('/api/kategori');
+  const d = await r.json();
+  const pilih = el('filter-kategori');
+  const pilihForm = document.querySelector('select[name=id_kategori]');
+  pilih.innerHTML = '<option value="">Semua kategori</option>';
+  pilihForm.innerHTML = '';
+  for (const k of d.data) {
+    pilih.insertAdjacentHTML('beforeend', `<option value="${k.id}">${k.nama_kategori}</option>`);
+    pilihForm.insertAdjacentHTML('beforeend', `<option value="${k.id}">${k.nama_kategori}</option>`);
+  }
+  el('stat-kategori').textContent = d.jumlah;
+  return d.data;
+}
+
+async function muatBarang() {
+  const q = el('cari').value.trim();
+  const kategori = el('filter-kategori').value;
+  const url = new URL('/api/barang', location.origin);
+  if (q) url.searchParams.set('q', q);
+  if (kategori) url.searchParams.set('kategori', kategori);
+
+  const r = await fetch(url);
+  const d = await r.json();
+  const isi = el('isi');
+
+  if (!d.data.length) {
+    isi.innerHTML = '<tr><td colspan="7" class="kosong">Belum ada barang yang cocok.</td></tr>';
+  } else {
+    isi.innerHTML = d.data.map((b) => `
+      <tr>
+        <td>${b.kode_barang}</td>
+        <td>${b.nama_barang}</td>
+        <td>${b.nama_kategori}</td>
+        <td class="kanan">${b.stok}</td>
+        <td>${b.satuan}</td>
+        <td class="kanan">${rupiah(b.harga)}</td>
+        <td class="kanan"><button class="halus" data-hapus="${b.id}">Hapus</button></td>
+      </tr>`).join('');
+  }
+
+  el('stat-barang').textContent = d.jumlah;
+  el('stat-stok').textContent = d.data.reduce((n, b) => n + Number(b.stok), 0);
+}
+
+el('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target).entries());
+  const r = await fetch('/api/barang', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  const d = await r.json();
+  if (r.ok) {
+    beriPesan(`Barang ${d.data.nama_barang} tersimpan.`, 'ok');
+    e.target.reset();
+    muatBarang();
+  } else {
+    beriPesan(d.message || 'Gagal menyimpan barang.', 'galat');
+  }
+});
+
+el('isi').addEventListener('click', async (e) => {
+  const id = e.target.dataset.hapus;
+  if (!id) return;
+  const r = await fetch('/api/barang/' + id, { method: 'DELETE' });
+  const d = await r.json();
+  beriPesan(r.ok ? 'Barang dihapus.' : (d.message || 'Gagal menghapus.'), r.ok ? 'ok' : 'galat');
+  muatBarang();
+});
+
+el('cari').addEventListener('input', () => muatBarang());
+el('filter-kategori').addEventListener('change', () => muatBarang());
+el('muat-ulang').addEventListener('click', () => { muatBarang(); periksaKesehatan(); });
+
+(async () => {
+  periksaKesehatan();
+  await muatKategori();
+  await muatBarang();
+})();
+</script>
+</body>
+</html>

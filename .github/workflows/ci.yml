@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  periksa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Pasang Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Pasang dependensi
+        run: npm ci
+
+      - name: Periksa sintaks berkas utama
+        run: |
+          node --check app.js
+          node --check database.js
+          node --check init-db.js
+          node --check routes/barang.js
+          node --check routes/kategori.js
+
+      - name: Selesai
+        run: echo "Pemeriksaan dasar lolos"
